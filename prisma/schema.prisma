@@ -1,0 +1,515 @@
+// Framecrest Studios — database schema.
+//
+// Mirrors the model spec:
+//   Film   : id, slug, title, status, type, director, writer, genres[], releaseYear,
+//            cast[], description, thumbnail1, thumbnail2, trailerUrl?, watchUrl?,
+//            published, sortOrder, createdAt, updatedAt
+//   About  : founderName, role, body, quote, photoUrl
+//   Message: id, name, email, subject, message, read, createdAt
+//   Settings: socialLinks (Instagram, YouTube, etc.), contactEmail
+//
+// PostgreSQL is required. Neon / Supabase / any hosted Postgres or a local
+// Docker Postgres all work. Point DATABASE_URL at it.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Film
+// ---------------------------------------------------------------------------
+model Film {
+  id         String   @id @default(cuid())
+  slug       String   @unique
+  title      String
+  // "upcoming" | "released"
+  status     String
+  // Short Film | Micro Drama | Film | Web Series
+  type       String?
+  director   String?
+  writer     String?
+  // Array of genre strings, e.g. ["Thriller", "Drama"]
+  genres     String[]
+  releaseYear Int?
+  // Array of main cast member names
+  cast       String[]
+  description String
+  thumbnail1 String
+  thumbnail2 String?
+  trailerUrl String?
+  watchUrl   String?
+  // Draft films never appear on the public site.
+  published  Boolean  @default(false)
+  // Featured on the home-page hero. Only one film may be featured at a time;
+  // the admin toggles enforce this (setting it true clears the previous one).
+  featured   Boolean  @default(false)
+  reviewsEnabled Boolean @default(true)
+  moderationMode ModerationMode @default(INHERIT)
+  ratingCount Int @default(0)
+  ratingSum Int @default(0)
+  ratingDist Json @default("{}")
+  people FilmPerson[]
+  reviews Review[]
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([published, featured, sortOrder])
+
+  @@index([published, sortOrder])
+  @@index([status])
+}
+
+// ---------------------------------------------------------------------------
+// About — a single row. Founder section is one editable block.
+// ---------------------------------------------------------------------------
+model About {
+  heading String @default("Framecrest Studios")
+  id         String   @id @default("singleton")
+  founderName String  @default("Abhinav Kumawat")
+  role       String   @default("Founder & CEO")
+  body       String
+  quote      String
+  photoUrl   String?
+  updatedAt  DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Message — contact form submissions.
+// ---------------------------------------------------------------------------
+model Message {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  subject   String?
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([read, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Settings — social links + contact email. A single row.
+// socialLinks is a JSON object, e.g.
+//   { "instagram": "https://instagram.com/...", "youtube": "..." }
+// ---------------------------------------------------------------------------
+model Settings {
+  tagline String @default("Original stories, brought to the screen.")
+  id            String   @id @default("singleton")
+  contactEmail  String?
+  socialLinks   Json     @default("{}")
+  updatedAt     DateTime @updatedAt
+}
+model AdminMutation {
+  id          String   @id
+  fingerprint String
+  result      Json
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model PublicAnalytics {
+  day   DateTime @db.Date
+  page  String
+  event String
+  count Int      @default(0)
+
+  @@id([day, page, event])
+}
+
+model AnalyticsEvent {
+  id          BigInt   @id @default(autoincrement())
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  type        String
+  path        String
+  filmSlug    String?
+  filmId      String?
+  visitor     String?
+  referrer    String
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
+  country     String?
+  device      String
+  browser     String
+  os          String
+  screen      String?
+  extra       String?
+
+  @@index([createdAt])
+  @@index([type, createdAt])
+  @@index([filmSlug, createdAt])
+  @@index([filmId, createdAt])
+}
+
+model AnalyticsDaily {
+  date      DateTime @db.Date
+  dimension String
+  key       String
+  filmId    String   @default("")
+  views     Int
+  visitors  Int
+  visits    Int
+  opens     Int
+  trailers  Int
+  watches   Int
+  contacts  Int
+  events    Int
+
+  @@id([date, dimension, key, filmId])
+}
+
+model AnalyticsRollupDay {
+  date DateTime @id @db.Date
+}
+
+enum ApplicationType {
+  CREW
+  TEAM
+}
+
+enum ApplicationStatus {
+  NEW
+  IN_REVIEW
+  SHORTLISTED
+  CONTACTED
+  HIRED
+  REJECTED
+  ARCHIVED
+}
+
+model Application {
+  id          String            @id @default(cuid())
+  ref         String            @unique
+  type        ApplicationType
+  status      ApplicationStatus @default(NEW)
+  read        Boolean           @default(false)
+  name        String
+  email       String
+  phone       String
+  city        String
+  primaryRole String
+  experience  String
+  rating      Int?
+  assignedTo  String?
+  tags        String[]
+  details     Json
+  consentAt   DateTime
+  emailHash   String
+  requestId   String            @unique
+  statusAt    DateTime          @default(now())
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  attachments Attachment[]
+  notes       ApplicationNote[]
+  events      ApplicationEvent[]
+
+  @@index([type, status, createdAt])
+  @@index([primaryRole])
+  @@index([emailHash, createdAt])
+  @@index([status, statusAt])
+}
+
+model Attachment {
+  id            String      @id @default(cuid())
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  kind          String
+  key           String      @unique
+  filename      String
+  mime          String
+  size          Int
+  createdAt     DateTime    @default(now())
+}
+
+model ApplicationNote {
+  id            String      @id @default(cuid())
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  author        String
+  body          String
+  createdAt     DateTime    @default(now())
+
+  @@index([applicationId, createdAt])
+}
+
+model ApplicationEvent {
+  id            String      @id @default(cuid())
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  actor         String
+  action        String
+  from          String?
+  to            String?
+  createdAt     DateTime    @default(now())
+
+  @@index([applicationId, createdAt])
+}
+
+model HiringRole {
+  id        String          @id @default(cuid())
+  type      ApplicationType
+  name      String
+  fields    String?
+  active    Boolean         @default(true)
+  sortOrder Int             @default(0)
+
+  @@unique([type, name])
+  @@index([type, sortOrder])
+}
+
+model HiringUpload {
+  id         String   @id
+  session    String
+  type       ApplicationType
+  key        String   @unique
+  kind       String
+  filename   String
+  mime       String
+  size       Int
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([session])
+}
+
+model HiringSettings {
+  id                  String   @id @default("singleton")
+  crewOpen            Boolean  @default(false)
+  teamOpen            Boolean  @default(false)
+  closedMessage       String   @default("This application path is closed. Please check back for future openings.")
+  reviewers           String[]
+  notifyEmails        String[]
+  confirmEmailEnabled Boolean  @default(false)
+  confirmationText    String   @default("We received your application. If your experience fits an upcoming project, we will contact you directly.")
+  retentionMonths     Int      @default(12)
+}
+
+model HiringFileDeletion {
+  key       String   @id
+  createdAt DateTime @default(now())
+}
+
+enum ReviewStatus {
+  PENDING
+  PUBLISHED
+  FLAGGED
+  HIDDEN
+  DELETED
+}
+
+enum PersonRole {
+  DIRECTOR
+  WRITER
+  CAST
+}
+
+enum ModerationMode {
+  INHERIT
+  OPEN
+  APPROVE
+}
+
+enum ReportReason {
+  SPAM
+  ABUSIVE
+  SPOILER
+  PERSONAL_INFO
+  OTHER
+}
+
+model FilmPerson {
+  id          String    @id @default(cuid())
+  filmId      String
+  film        Film      @relation(fields: [filmId], references: [id], onDelete: Cascade)
+  name        String
+  role        PersonRole
+  active      Boolean   @default(true)
+  sortOrder   Int       @default(0)
+  ratingCount Int       @default(0)
+  ratingSum   Int       @default(0)
+  ratings     PersonRating[]
+
+  @@unique([filmId, name, role])
+}
+
+model Review {
+  id           String       @id @default(cuid())
+  filmId       String
+  film         Film         @relation(fields: [filmId], references: [id], onDelete: Cascade)
+  status       ReviewStatus @default(PUBLISHED)
+  rating       Int
+  title        String?
+  body         String?
+  spoiler      Boolean      @default(false)
+  authorName   String
+  tokenHash    String
+  ipHash       String?
+  networkKey   String?
+  fingerprint  String?
+  pinned       Boolean      @default(false)
+  keptAt       DateTime?
+  keptBy       String?
+  read         Boolean      @default(false)
+  likeCount    Int          @default(0)
+  dislikeCount Int          @default(0)
+  replyCount   Int          @default(0)
+  reportCount  Int          @default(0)
+  score        Float        @default(0)
+  editedAt     DateTime?
+  createdAt    DateTime     @default(now())
+  deletedAt    DateTime?
+  deletedBy    String?
+  people       PersonRating[]
+  replies      Reply[]
+  votes        ReviewVote[]
+  reports      ReviewReport[]
+
+  @@unique([filmId, tokenHash])
+  @@index([filmId, status, createdAt, id])
+  @@index([filmId, status, pinned, score, id])
+  @@index([filmId, status, pinned, rating, id])
+  @@index([status, reportCount])
+  @@index([filmId, fingerprint])
+}
+
+model PersonRating {
+  id        String @id @default(cuid())
+  reviewId  String
+  review    Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  personId  String
+  person    FilmPerson @relation(fields: [personId], references: [id], onDelete: Cascade)
+  rating    Int
+  comment   String?
+
+  @@unique([reviewId, personId])
+  @@index([personId])
+}
+
+model Reply {
+  id           String       @id @default(cuid())
+  reviewId     String
+  review       Review       @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  replyToId    String?
+  status       ReviewStatus @default(PUBLISHED)
+  isOfficial   Boolean      @default(false)
+  authorName   String
+  tokenHash    String?
+  ipHash       String?
+  networkKey   String?
+  body         String
+  likeCount    Int          @default(0)
+  dislikeCount Int          @default(0)
+  reportCount  Int          @default(0)
+  editedAt     DateTime?
+  createdAt    DateTime     @default(now())
+  deletedAt    DateTime?
+  votes        ReviewVote[]
+  reports      ReviewReport[]
+
+  @@index([reviewId, status, createdAt, id])
+}
+
+model ReviewVote {
+  id        String @id @default(cuid())
+  kind      String
+  itemId    String
+  reviewId  String?
+  review    Review? @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  replyId   String?
+  reply     Reply? @relation(fields: [replyId], references: [id], onDelete: Cascade)
+  voterHash String
+  value     Int
+  createdAt DateTime @default(now())
+
+  @@unique([kind, itemId, voterHash])
+  @@index([reviewId])
+  @@index([replyId])
+  @@index([voterHash])
+}
+
+model ReviewReport {
+  id           String       @id @default(cuid())
+  kind         String
+  itemId       String
+  reviewId     String?
+  review       Review?      @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  replyId      String?
+  reply        Reply?       @relation(fields: [replyId], references: [id], onDelete: Cascade)
+  reason       ReportReason
+  note         String?
+  reporterHash String
+  networkKey   String?
+  resolved     Boolean      @default(false)
+  createdAt    DateTime     @default(now())
+
+  @@unique([kind, itemId, reporterHash])
+  @@index([resolved, createdAt])
+  @@index([reviewId])
+  @@index([replyId])
+}
+
+model VisitorBlock {
+  id        String    @id @default(cuid())
+  kind      String
+  hash      String
+  reason    String?
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([kind, hash])
+}
+
+model ModerationLog {
+  id         String   @id @default(cuid())
+  targetType String
+  targetId   String
+  actor      String
+  action     String
+  note       String?
+  createdAt  DateTime @default(now())
+
+  @@index([targetType, targetId, createdAt])
+}
+
+model ReviewSettings {
+  id                   String  @id @default("singleton")
+  reviewsEnabled       Boolean @default(true)
+  defaultModeration    ModerationMode @default(OPEN)
+  showDislikes         Boolean @default(false)
+  minRatingsToShow     Int     @default(3)
+  allowLinks           Boolean @default(false)
+  autoHideReports      Int     @default(3)
+  blockedWords         String[]
+  reservedNames        String[]
+  rateLimits           Json
+  reviewNotifyEmails   String[]
+  deletedRetentionDays Int     @default(30)
+  guidelinesText       String
+  studioName           String  @default("Framecrest Studios")
+}
+
+model ReviewRate {
+  key       String   @id
+  count     Int
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+model ReviewSpike {
+  id        String   @id
+  filmId    String
+  filmTitle String
+  reason    String
+  resolved  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([resolved, createdAt])
+}

@@ -1,0 +1,325 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #000;
+  --color-paper: #edebe6;
+  --radius-card: 0px;
+  --border-brut: 4px;
+  --shadow-brut: 10px 10px 0 #e10600;
+}
+
+@theme inline {
+  --font-giant: var(--font-anton, Impact), sans-serif;
+  --font-mono: var(--font-space-mono, "Courier New"), monospace;
+  --font-type: var(--font-special-elite, "Courier New"), monospace;
+}
+
+
+/* ---------------------------------------------------------------------------
+   Framecrest Studios — design tokens
+   Palette: pure black, white, one red accent. Mirrors the logo.
+   --------------------------------------------------------------------------- */
+
+@theme {
+  /* Brand palette */
+  --color-cream: #f7f5f0;
+  --color-muted: #a8a49b;
+  --color-line: rgba(255, 255, 255, 0.14);
+  --color-red: #e10600;
+  /* Brighter red for small text on dark, per the plan's 1.5 */
+  --color-red-bright: #ff3b30;
+
+  /* Admin panel tokens (2.2). Functional colors only inside the admin. */
+  --color-admin-bg: #0f0f0f;
+  --color-admin-surface: #181818;
+  --color-admin-raised: #212121;
+  --color-text: #f1f1f1;
+  --color-muted-admin: #aaaaaa;
+  --color-success: #3ea66b;
+  --color-warning: #e0a030;
+
+  /* Type */
+  --font-display: var(--font-display-next, "Cinzel"), "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-sans-next, "Instrument Sans"), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-editorial: var(--font-editorial-next, Georgia), Georgia, serif;
+  --font-signature: var(--font-signature-next, "Kaushan Script"), "Segoe Script", cursive;
+
+  /* Easing for the slow cinematic fades */
+  --ease-cinematic: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #000;
+    color: #fff;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: #e10600;
+    color: #fff;
+  }
+
+  /* Thin rule that echoes the line under "STUDIOS" in the logo. */
+  .rule-red {
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      rgba(225, 6, 0, 0.9) 0%,
+      rgba(225, 6, 0, 0.35) 32%,
+      rgba(255, 255, 255, 0.16) 100%
+    );
+    border: 0;
+  }
+
+  /* Focus rings stay visible for keyboard users but quiet for pointer users. */
+  :where(a, button, input, textarea, select):focus-visible {
+    outline: 2px solid #e10600;
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  .crossfade-layer {
+    position: absolute;
+    inset: 0;
+    transition: opacity 900ms var(--ease-cinematic);
+  }
+}
+
+@layer utilities {
+  /* Handwritten-style signature under the founder's name. */
+  .font-signature {
+    font-family: var(--font-signature);
+  }
+
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  /* Generous, readable reading measure for long-form copy. */
+  .measure-prose {
+    max-width: 62ch;
+  }
+}
+
+/* Respect users who prefer less motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Design-system components (Framecrest redesign plan, Part 1 & 2)
+   Most layout is done with Tailwind utilities; these classes cover the
+   motion pieces and repeated admin primitives that need real CSS.
+   --------------------------------------------------------------------------- */
+
+/* The red "A" stroke motif: a thin red line that sweeps into place. */
+@keyframes red-sweep-in {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+.red-sweep {
+  transform-origin: left center;
+  animation: red-sweep-in 1100ms var(--ease-cinematic) both;
+}
+
+/* Hero still crossfade. */
+@keyframes hero-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Line-by-line hero title reveal. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Horizontal scroll row with snap (Upcoming "lineup"). */
+.film-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(16rem, 35vw, 22rem);
+  gap: 1.25rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 0.5rem;
+}
+.film-row::-webkit-scrollbar {
+  display: none;
+}
+.film-row > * {
+  scroll-snap-align: start;
+}
+
+/* Admin status pill — color is never the only signal (text always present). */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 2px;
+  padding: 0.15rem 0.5rem;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* Admin shared surfaces. */
+.admin-panel {
+  background: var(--color-admin-surface);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.stat-card {
+  background: var(--color-admin-surface);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.admin-input {
+  width: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: #000;
+  color: #f1f1f1;
+  border-radius: 2px;
+  padding: 0.65rem 1rem;
+  font-size: 0.875rem;
+}
+.admin-input:focus {
+  outline: none;
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+/* Toast stack (bottom-left). */
+.toast-stack {
+  position: fixed;
+  left: 1rem;
+  bottom: 1rem;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: min(92vw, 24rem);
+}
+
+/* Dialog scrim. */
+.dialog-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(2px);
+  z-index: 50;
+}
+
+/* Command palette overlay. */
+.command-palette {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 12vh;
+}
+
+/* Drag handle affordance for film reordering. */
+.drag-handle {
+  cursor: grab;
+}
+.drag-handle:active {
+  cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .red-sweep {
+    animation: none;
+  }
+}
+
+.hero__media {
+  border-block: clamp(0.375rem, 1.25vw, 1.25rem) solid black;
+}
+
+.hero-reveal .hero__line {
+  transform-origin: left center;
+  animation: red-sweep-in 700ms var(--ease-cinematic) both;
+}
+
+.hero-reveal .hero__title {
+  animation: rise-in 850ms var(--ease-cinematic) 250ms both;
+}
+
+.film-row[data-dragging="true"] {
+  scroll-snap-type: none;
+  cursor: grabbing;
+  user-select: none;
+}
+
+.admin-shell {
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-tabbar {
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+
+.admin-panel, .admin-toast, .admin-dialog {
+  border-radius: 0.75rem;
+  corner-shape: squircle;
+}
+
+@view-transition {
+  navigation: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) {
+    animation: none;
+  }
+}
+
+.editor-hero-preview .hero {
+  min-height: 23rem;
+}
+.editor-hero-preview .hero__title {
+  font-size: 2rem;
+}
+.editor-hero-preview .hero > div:last-child {
+  padding: 4rem 1rem 1rem;
+}
+
+.admin-sheet {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  margin-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
